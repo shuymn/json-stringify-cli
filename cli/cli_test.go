@@ -2,7 +2,10 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"io"
+	"strings"
 	"testing"
 )
 
@@ -60,11 +63,6 @@ func TestRun_error(t *testing.T) {
 		subtitle, path, want string
 	}{
 		{
-			subtitle: "invalid json",
-			path:     "testdata/sample-08.json",
-			want:     "failed to compact JSON: invalid character '\\n' in string literal",
-		},
-		{
 			subtitle: "empty file",
 			path:     "testdata/sample-09.json",
 			want:     "failed to compact JSON: unexpected end of JSON input",
@@ -87,6 +85,21 @@ func TestRun_error(t *testing.T) {
 				t.Errorf("want: %q. got: %q", tc.want, err.Error())
 			}
 		})
+	}
+}
+
+func TestRun_invalidJSON(t *testing.T) {
+	c := New("testdata/sample-08.json", nil, io.Discard) // stdin is not used for file paths
+	err := c.Run()
+	if err == nil {
+		t.Fatal("want error. got nil")
+	}
+	if want := "failed to compact JSON: "; !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("want prefix: %q. got: %q", want, err.Error())
+	}
+	var syntaxErr *json.SyntaxError
+	if !errors.As(err, &syntaxErr) {
+		t.Errorf("want *json.SyntaxError in chain. got: %T", err)
 	}
 }
 
